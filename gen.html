@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>梅蓄 A 厂 · 发电电动机 结构模型</title>
+<style>
+  :root{
+    --bg:#080d14; --bg2:#0d1622; --line:rgba(120,190,240,.16);
+    --fg:#dbe9f6; --dim:#8ea6bd; --dim2:#617589;
+    --cy:#3fe0d0; --am:#f2b73a; --rd:#e35d4f; --bl:#4aa8ff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+    font:13px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;overflow:hidden}
+  #app{display:grid;grid-template-rows:64px 1fr 34px;height:100%}
+
+  /* ---------- header ---------- */
+  header{display:flex;align-items:center;gap:18px;padding:0 16px;border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(20,40,60,.55),rgba(8,13,20,.2))}
+  .brand{display:flex;flex-direction:column;line-height:1.15}
+  .brand b{font-size:15px;letter-spacing:.6px}
+  .brand span{font-size:10px;color:var(--dim2);letter-spacing:2.4px}
+  .ctrl{display:flex;align-items:center;gap:6px;margin-left:6px}
+  .ctrl .lbl{font-size:11px;color:var(--dim2);margin-right:2px}
+  button.tab{background:rgba(255,255,255,.04);color:var(--dim);border:1px solid var(--line);
+    padding:5px 10px;border-radius:3px;font-size:12px;cursor:pointer;transition:.15s}
+  button.tab:hover{color:#fff;border-color:rgba(63,224,208,.55)}
+  button.tab.on{background:rgba(63,224,208,.16);color:#eafffd;border-color:rgba(63,224,208,.8)}
+  .chk{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--dim);cursor:pointer;user-select:none}
+  .chk input{accent-color:var(--cy)}
+  input[type=range]{width:92px;accent-color:var(--cy)}
+  .grow{flex:1}
+
+  /* ---------- main ---------- */
+  main{display:grid;grid-template-columns:298px 1fr 330px;min-height:0}
+  aside{min-height:0;overflow:auto;border-right:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(14,26,40,.72),rgba(8,13,20,.5))}
+  aside.r{border-right:0;border-left:1px solid var(--line)}
+  .ph{padding:10px 12px 6px;font-size:10px;letter-spacing:2.2px;color:var(--dim2)}
+  .ph b{display:block;font-size:14px;letter-spacing:0;color:var(--fg);margin-top:2px;font-weight:600}
+
+  /* tree */
+  .sys{margin:0 8px 2px}
+  .sysh{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:3px;cursor:pointer;
+    color:#cfe4f5;font-size:12.5px;background:rgba(255,255,255,.028);border-left:2px solid var(--sc,#3a4a5c)}
+  .sysh:hover{background:rgba(63,224,208,.10)}
+  .sysh .cnt{margin-left:auto;color:var(--dim2);font-size:11px}
+  .sysh .dot{width:7px;height:7px;border-radius:50%;background:var(--sc);flex:0 0 auto}
+  .items{display:none;padding:2px 0 4px 12px}
+  .sys.open .items{display:block}
+  .it{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:3px;cursor:pointer;
+    font-size:12px;color:var(--dim);border-left:2px solid transparent}
+  .it:hover{background:rgba(255,255,255,.05);color:#eaf4ff}
+  .it.on{background:rgba(63,224,208,.14);color:#fff;border-left-color:var(--cy)}
+  .it .id{font-family:Consolas,monospace;font-size:10.5px;color:var(--dim2);min-width:38px}
+  .it .ty{font-size:10px;color:var(--dim2);margin-left:auto}
+  .it .qn{font-size:10px;color:var(--am)}
+
+  /* viewport */
+  #vp{position:relative;min-width:0;background:
+      radial-gradient(120% 90% at 50% 0%,#12293c 0%,#0a1520 55%,#070b11 100%)}
+  #cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+  #cv.drag{cursor:grabbing}
+  .vlabel{position:absolute;left:14px;top:12px;pointer-events:none}
+  .vlabel .k{font-size:9.5px;letter-spacing:2.6px;color:rgba(120,200,230,.6)}
+  .vlabel .t{font-size:13px;color:#cfe9ff;margin-top:1px}
+  .vlabel .s{font-size:10.5px;color:var(--dim2);margin-top:2px}
+  .legend{position:absolute;left:14px;right:14px;bottom:10px;display:flex;gap:6px;flex-wrap:wrap;
+    font-size:10.5px;color:var(--dim2);pointer-events:none}
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+  .hint{position:absolute;right:14px;top:12px;font-size:10.5px;color:var(--dim2);text-align:right;pointer-events:none}
+  .tag{position:absolute;transform:translate(-50%,-50%);font-size:11px;padding:2px 6px;border-radius:3px;
+    background:rgba(6,16,26,.72);border:1px solid rgba(120,190,240,.28);color:#dcf0ff;white-space:nowrap;pointer-events:none}
+  .tag.hot{border-color:rgba(63,224,208,.85);color:#eafffd;background:rgba(10,40,48,.85)}
+
+  /* right brief */
+  .card{margin:10px 12px;padding:10px 11px;border:1px solid var(--line);border-radius:4px;
+    background:rgba(255,255,255,.022)}
+  .card h4{margin:0 0 6px;font-size:12.5px;color:#d8ecff;font-weight:600}
+  .card p{margin:0;font-size:11.5px;color:var(--dim);line-height:1.65}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 12px}
+  .stat{border:1px solid var(--line);border-radius:4px;padding:7px 8px;background:rgba(255,255,255,.02)}
+  .stat b{display:block;font-size:17px;color:#eaf6ff;line-height:1.1}
+  .stat span{font-size:10px;color:var(--dim2)}
+  .steps{margin:6px 0 0;padding-left:16px;font-size:11.5px;color:var(--dim)}
+  .steps li{margin:3px 0}
+  .selbox{margin:10px 12px;padding:9px 10px;border:1px solid rgba(63,224,208,.45);border-radius:4px;
+    background:rgba(63,224,208,.07);display:none}
+  .selbox.on{display:block}
+  .selbox b{color:#eafffd;font-size:12.5px}
+  .selbox .kv{font-size:11px;color:var(--dim);margin-top:4px}
+  .selbox .kv em{color:#9fd9ff;font-style:normal}
+
+  /* footer */
+  footer{display:flex;align-items:center;gap:18px;padding:0 16px;border-top:1px solid var(--line);
+    font-size:11px;color:var(--dim2);background:rgba(10,18,28,.7)}
+  footer .grow{flex:1}
+  .badge{padding:1px 7px;border:1px solid var(--line);border-radius:9px;font-size:10px;color:var(--dim)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <b>梅蓄 A 厂 · 发电电动机结构模型</b>
+      <span>MEIZHOU / A-PLANT · GENERATOR-MOTOR</span>
+    </div>
+    <div class="ctrl">
+      <span class="lbl">视角</span>
+      <button class="tab" data-view="iso">等轴测</button>
+      <button class="tab" data-view="front">正视</button>
+      <button class="tab" data-view="side">侧视</button>
+      <button class="tab" data-view="top">俯视</button>
+      <button class="tab" data-view="half">半剖</button>
+    </div>
+    <div class="ctrl">
+      <label class="chk"><input type="checkbox" id="cbPit">机坑</label>
+      <label class="chk"><input type="checkbox" id="cbBase">基础</label>
+      <label class="chk"><input type="checkbox" id="cbLab">标签（单件）</label>
+      <label class="chk"><input type="checkbox" id="cbCut">剖切</label>
+      <input type="range" id="rgCut" min="-5" max="5" step="0.1" value="0" disabled>
+      <button class="tab" id="btnReset">复位视角</button>
+    </div>
+    <div class="grow"></div>
+    <div class="badge" id="badgeState">LIVE</div>
+  </header>
+
+  <main>
+    <aside class="l">
+      <div class="ph">PART REGISTER / A-PLANT<b>部件树 <span id="nTree">0</span></b></div>
+      <div id="tree"></div>
+      <div class="ph" style="color:var(--dim2)">单击选中 · 双击聚焦</div>
+      <div class="ph" id="treeStat">—</div>
+    </aside>
+
+    <div id="vp">
+      <canvas id="cv"></canvas>
+      <div class="vlabel">
+        <div class="k">ASSEMBLY / LIVE</div>
+        <div class="t">梅蓄 A 厂 · 立式单级可逆式发电电动机</div>
+        <div class="s">16 极 · 18 kV · 333.4 MVA · 375 r/min · 全空冷</div>
+      </div>
+      <div class="hint">拖拽旋转 · 滚轮缩放<br>右键平移 · 单击选中</div>
+      <div class="legend" id="legend"></div>
+    </div>
+
+    <aside class="r">
+      <div class="ph">ASSEMBLY BRIEF<b>整机结构</b></div>
+      <div class="card">
+        <h4>模型说明</h4>
+        <p>梅蓄 A 厂 SFD300/333.46-16/7250 发电电动机。数据来自 <code>parts.json</code> 同构清单，<span id="nBrief">0</span> 个 partId 全部保留；
+          结构按运行图册（图册 10 总装 1F15953、图册 111 厂房横剖、图册 14/15 机械制动与高压顶起）关系重建，未作爆炸或合并。</p>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="card">
+        <h4>模型范围 / SCOPE</h4>
+        <p>建模范围：定子、转子、上/下机架、推力与上/下导轴承、机械制动、高压顶起、通风冷却、主轴与主轴密封、18 kV 侧出线与中性点。
+          <b>不建水泵水轮机本体</b>，主轴上端以 S8-01 蓝色边界短轴表示；机坑与基础板仅作定位参照，不建厂房结构。
+          尺寸单位 m；标高取 EL（珠江基面），基准面 EL 305.000。</p>
+      </div>
+      <div class="card">
+        <h4>读图顺序</h4>
+        <ol class="steps">
+          <li>先看等轴测：确认定子在外的圆筒、转子在内、上机架居中、8 台空冷器均布。</li>
+          <li>点<b>S2</b>：16 个磁极沿磁轭外圆均布，磁极中心线对准定子铁心。</li>
+          <li>点<b>S4</b>：推力轴承在转子下方、上导在其上，10 块推力瓦可单独选中。</li>
+          <li>勾选<b>剖切</b>并拖到 0：观察定子—转子—推力—下机架—制动器的竖向叠放。</li>
+          <li>点<b>S10</b>：CO2 喷头与探测器沿机坑内壁分布，核对消防覆盖。</li>
+        </ol>
+      </div>
+      <div class="selbox" id="selbox"></div>
+    </aside>
+  </main>
+
+  <footer>
+    <span id="f1">A 厂 · 16 极 · 不建水泵水轮机本体，保留 S8-01 边界</span>
+    <span class="grow"></span>
+    <span id="f2">节点就绪</span>
+    <span>/单位 m/结构示意，非施工图</span>
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ==================================================================
+   0. 尺寸基线（EL 珠江基面，单位 m）
+   ================================================================== */
+var EL_BASE = 305.000;
+var D = {
+  PIT_R: 5.750,          // 机墩内半径 ø11.5
+  PIT_TOP: 324.300,      // 机墩顶
+  PIT_BOT: 310.500,
+  FLOOR: 320.800,        // 发电机层 / 定子铁心顶
+  UBT_TOP: 325.700,      // 上机架顶 / 滑环平台
+  STATOR_Y0: 315.900, STATOR_Y1: 320.700,
+  STATOR_RO: 4.550, STATOR_RI: 4.360,   // 机座外 / 铁心内
+  ROTOR_Y0: 316.100, ROTOR_Y1: 320.500,
+  YOKE_RO: 4.080, POLE_RO: 4.300, SHAFT_R: 0.560,
+  THRUST_Y0: 320.300, THRUST_Y1: 321.550,
+  UG_Y0: 321.600, UG_Y1: 323.000,
+  SLIP_Y0: 323.450, SLIP_Y1: 324.200,
+  LB_Y0: 315.000, LB_Y1: 316.150,
+  LG_Y0: 315.600, LG_Y1: 316.750,
+  BRAKE_Y: 315.050, COOL_Y0: 316.100, COOL_Y1: 320.400,
+  SEAL_Y0: 310.400, SEAL_Y1: 311.250,
+  SHAFT_Y0: 309.400
+};
+function Y(el){ return el - EL_BASE; }
+
+/* ==================================================================
+   1. 调色板（按系统）
+   ================================================================== */
+var SYS = [
+  {k:"S1", n:"定子",              c:"#8fa6bd", acc:"#b9c9d8"},
+  {k:"S2", n:"转子",              c:"#b1743d", acc:"#d79a55"},
+  {k:"S3", n:"上机架与上导",      c:"#6e8098", acc:"#93a6bb"},
+  {k:"S4", n:"推力轴承",          c:"#c9a24a", acc:"#e6c470"},
+  {k:"S5", n:"下机架与下导",      c:"#5a6b7e", acc:"#7e93a8"},
+  {k:"S6", n:"机械制动与顶起",    c:"#cf5140", acc:"#ef7a66"},
+  {k:"S7", n:"通风冷却",          c:"#3fa39c", acc:"#67c9c0"},
+  {k:"S8", n:"主轴与主轴密封",    c:"#9aa9ba", acc:"#c3d2e0"},
+  {k:"S9", n:"电气一次与出线",    c:"#6d84a6", acc:"#9db4d2"},
+  {k:"S10",n:"消防与监测",        c:"#c0392b", acc:"#e2665a"}
+];
+var SYS_C = {}; SYS.forEach(function(s){ SYS_C[s.k] = s.c; });
+
+/* ==================================================================
+   2. 部件清单（partId 全保留：部位 / 组件 / 零件 / 边界）
+   prims: 基本体数组；rep: {n, spin:true} 表示绕 Y 均布复制
+   ================================================================== */
+function P(id,name,type,sys,prims,opt){
+  var o = {id:id,name:name,type:type,sys:sys,prims:prims||[]};
+  if(opt){ if(opt.rep) o.rep=opt.rep; if(opt.qty) o.qty=opt.qty; if(opt.anchor) o.anchor=opt.anchor; }
+  if(!o.qty) o.qty = (o.rep&&o.rep.n)||1;
+  return o;
+}
+/* 基本体构造器：返回 {k,...} */
+function CY(r1,r2,y0,y1,seg,c,cap){ return {k:"cyl",r1:r1,r2:r2,y0:y0,y1:y1,seg:seg||40,c:c,cap:(cap===undefined?1:cap)}; }
+function RG(ri,ro,y0,y1,seg,c){ return {k:"ring",ri:ri,ro:ro,y0:y0,y1:y1,seg:seg||48,c:c}; }
+function DS(r,y,seg,c,dir){ return {k:"disc",r:r,y:y,seg:seg||48,c:c,dir:dir||1}; }
+function BX(x,y,z,w,h,d,c){ return {k:"box",x:x,y:y,z:z,w:w,h:h,d:d,c:c}; }
+
+var PARTS = [];
+function add(p){ PARTS.push(p); return p; }
+
+/* ---------- S1 定子 ---------- */
+add(P("S1-01","定子总成","部位","S1",[
+  RG(D.STATOR_RO-0.14,D.STATOR_RO,Y(D.STATOR_Y0),Y(D.STATOR_Y1),56,SYS_C.S1)
+]));
+add(P("S1-02","定子机座","组件","S1",[
+  RG(D.STATOR_RO-0.16,D.STATOR_RO,Y(D.STATOR_Y0),Y(D.STATOR_Y1),56,"#5c7189"),
+  RG(D.STATOR_RO-0.02,D.STATOR_RO+0.02,Y(D.STATOR_Y0),Y(D.STATOR_Y1),56,"#516679"),
+  DS(D.STATOR_RO,Y(D.STATOR_Y1),56,"#7c93aa",1),
+  DS(D.STATOR_RO,Y(D.STATOR_Y0),56,"#5f7288",-1)
+]));
+add(P("S1-03","定子机座环板 ×12","组件","S1",[
+  RG(D.STATOR_RO-0.20,D.STATOR_RO+0.02,0,0.16,56,"#41536a")
+],{rep:{n:12,span:[Y(D.STATOR_Y0),Y(D.STATOR_Y1)]}}));
+add(P("S1-04","定子铁心","组件","S1",[
+  RG(D.STATOR_RI,D.STATOR_RO-0.17,Y(D.STATOR_Y0)+0.16,Y(D.STATOR_Y1)-0.16,56,"#93a8bd"),
+  DS(D.STATOR_RO-0.17,Y(D.STATOR_Y1)-0.16,56,"#a7bccd",1),
+  DS(D.STATOR_RO-0.17,Y(D.STATOR_Y0)+0.16,56,"#7b8fa4",-1)
+]));
+add(P("S1-05","定子铁心通风槽片 ×14","组件","S1",[
+  RG(D.STATOR_RI,D.STATOR_RO-0.18,0,0.06,56,"#6f8296")
+],{rep:{n:14,span:[Y(D.STATOR_Y0)+0.4,Y(D.STATOR_Y1)-0.4]}}));
+add(P("S1-06","定子线棒 ×1008","组件","S1",[
+  RG(D.STATOR_RI-0.001,D.STATOR_RI+0.20,Y(D.STATOR_Y0)+0.18,Y(D.STATOR_Y1)-0.18,56,"#c07a45")
+],{qty:1008}));
+add(P("S1-07","定子槽楔","零件","S1",[
+  RG(D.STATOR_RI-0.02,D.STATOR_RI+0.015,Y(D.STATOR_Y0)+0.18,Y(D.STATOR_Y1)-0.18,56,"#8a6a4a")
+]));
+add(P("S1-08","端箍与端部绑扎","组件","S1",[
+  RG(D.STATOR_RI+0.02,D.STATOR_RI+0.24,Y(D.STATOR_Y1)-0.30,Y(D.STATOR_Y1)-0.12,48,"#b8865a")
+]));
+add(P("S1-09","并头套与绝缘盒 ×48","组件","S1",[
+  BX(0,Y(D.STATOR_Y1)-0.10,0,0.12,0.16,0.12,"#c58f5e")
+],{rep:{n:48,radius:D.STATOR_RI+0.16}}));
+add(P("S1-10","定子引出线","组件","S1",[
+  BX(0,Y(D.FLOOR)+0.55,0,0.16,0.10,1.30,"#c9a24a")
+],{rep:{n:6,radius:D.STATOR_RO+0.42}}));
+add(P("S1-11","出线套管与铜排 ×6","组件","S1",[
+  CY(0.10,0.10,Y(D.FLOOR)+0.60,Y(D.FLOOR)+1.10,12,"#d8b25e")
+],{rep:{n:6,radius:D.STATOR_RO+0.55}}));
+add(P("S1-12","定子齿压板与压指","组件","S1",[
+  RG(D.STATOR_RI,D.STATOR_RO-0.16,Y(D.STATOR_Y1)-0.10,Y(D.STATOR_Y1),56,"#6d8195")
+]));
+add(P("S1-13","定子拉紧螺杆 ×24","零件","S1",[
+  CY(0.045,0.045,Y(D.STATOR_Y0),Y(D.STATOR_Y1),8,"#5f7284")
+],{rep:{n:24,radius:D.STATOR_RO-0.09}}));
+add(P("S1-14","定子测温元件 RTD ×18","组件","S1",[
+  BX(0,Y(D.STATOR_Y1)-0.35,0,0.07,0.10,0.05,"#e35d4f")
+],{rep:{n:18,radius:D.STATOR_RO+0.02}}));
+add(P("S1-15","定子振动/局放传感器 ×6","组件","S1",[
+  BX(0,Y(D.FLOOR)-0.55,0,0.10,0.10,0.08,"#3fe0d0")
+],{rep:{n:6,radius:D.STATOR_RO-0.30}}));
+
+/* ---------- S2 转子 ---------- */
+add(P("S2-01","转子总成","部位","S2",[
+  RG(D.YOKE_RO-0.55,D.YOKE_RO,Y(D.ROTOR_Y0),Y(D.ROTOR_Y1),48,"#9a6234")
+]));
+add(P("S2-02","转子中心体","组件","S2",[
+  CY(1.35,1.35,Y(D.ROTOR_Y0)+0.20,Y(D.ROTOR_Y1)-0.20,32,"#8d5a30"),
+  DS(1.35,Y(D.ROTOR_Y0)+0.20,32,"#7f4f2a",-1),
+  DS(1.35,Y(D.ROTOR_Y1)-0.20,32,"#a36a3a",1)
+]));
+add(P("S2-03","转子轮毂与上下环板 ×2","组件","S2",[
+  RG(0.85,1.60,0,0.22,36,"#95602f")
+],{rep:{n:2,span:[Y(D.ROTOR_Y0)+0.12,Y(D.ROTOR_Y1)-0.34]}}));
+add(P("S2-04","磁轭冲片叠装","组件","S2",[
+  RG(D.SHAFT_R+0.30,D.YOKE_RO,Y(D.ROTOR_Y0),Y(D.ROTOR_Y1),48,"#a56d3c")
+]));
+add(P("S2-05","磁轭拉紧螺杆 ×36","零件","S2",[
+  CY(0.04,0.04,Y(D.ROTOR_Y0),Y(D.ROTOR_Y1),8,"#7b4d28")
+],{rep:{n:36,radius:D.YOKE_RO-0.22}}));
+add(P("S2-06","磁极铁心 ×16","部位","S2",[
+  BX(0,Y((D.ROTOR_Y0+D.ROTOR_Y1)/2),0,0.62,1.95,0.26,"#8e5c2e")
+],{rep:{n:16,radius:(D.YOKE_RO+D.POLE_RO)/2}}));
+add(P("S2-07","磁极线圈 ×16","组件","S2",[
+  BX(0,Y((D.ROTOR_Y0+D.ROTOR_Y1)/2),0,0.34,1.72,0.62,"#c07a42")
+],{rep:{n:16,radius:D.YOKE_RO+0.34}}));
+add(P("S2-08","阻尼绕组 ×16","组件","S2",[
+  BX(0,Y(D.ROTOR_Y1)-0.10,0,0.50,0.07,0.30,"#d79a55")
+],{rep:{n:16,radius:D.POLE_RO}}));
+add(P("S2-09","T 尾键 ×32","零件","S2",[
+  BX(0,Y(D.ROTOR_Y0)+0.55,0,0.09,0.55,0.09,"#6b4726")
+],{rep:{n:32,radius:D.YOKE_RO-0.05}}));
+add(P("S2-10","磁极键 ×16","零件","S2",[
+  BX(0,Y(D.ROTOR_Y1)-0.30,0,0.07,0.42,0.05,"#a87c4d")
+],{rep:{n:16,radius:D.YOKE_RO+0.02}}));
+add(P("S2-11","极间连接与转子引线 ×16","组件","S2",[
+  BX(0,Y(D.ROTOR_Y1)-0.05,0,0.30,0.09,0.10,"#d8a45e")
+],{rep:{n:16,radius:D.POLE_RO-0.28}}));
+add(P("S2-12","滑环 ×2","组件","S2",[
+  CY(0.62,0.62,0,0.30,32,"#b8c6d4")
+],{rep:{n:2,span:[Y(D.SLIP_Y0),Y(D.SLIP_Y1)]}}));
+add(P("S2-13","刷架与刷握 ×8","组件","S2",[
+  BX(0,Y(D.SLIP_Y0)+0.15,0,0.16,0.22,0.14,"#5f7284")
+],{rep:{n:8,radius:0.86}}));
+add(P("S2-14","碳刷 ×16","零件","S2",[
+  BX(0,Y(D.SLIP_Y0)+0.15,0,0.08,0.13,0.06,"#2f3339")
+],{rep:{n:16,radius:0.80}}));
+add(P("S2-15","刷握弹簧 ×16","零件","S2",[
+  BX(0,Y(D.SLIP_Y0)+0.28,0,0.05,0.08,0.04,"#c8b07a")
+],{rep:{n:16,radius:0.88}}));
+add(P("S2-16","风扇叶片 ×24","组件","S2",[
+  BX(0,Y(D.ROTOR_Y1)-0.02,0,0.34,0.22,0.05,"#8b9bad")
+],{rep:{n:24,radius:D.YOKE_RO-0.10}}));
+add(P("S2-17","制动环","组件","S2",[
+  RG(D.YOKE_RO-0.62,D.YOKE_RO-0.06,Y(D.ROTOR_Y0)-0.10,Y(D.ROTOR_Y0),48,"#b8ad96")
+]));
+add(P("S2-18","转子引线套管","零件","S2",[
+  CY(0.09,0.09,Y(D.ROTOR_Y1)-0.10,Y(D.SLIP_Y0)+0.10,12,"#9fb2c6")
+]));
+add(P("S2-19","转子接地电刷","零件","S2",[
+  BX(0,Y(D.SLIP_Y1)+0.05,0,0.07,0.10,0.06,"#2f3339")
+],{rep:{n:1,radius:0.72}}));
+
+/* ---------- S3 上机架与上导 ---------- */
+add(P("S3-01","上机架总成","部位","S3",[
+  RG(3.95,4.24,Y(D.STATOR_Y1)-0.10,Y(D.STATOR_Y1)+0.12,48,SYS_C.S3)
+]));
+add(P("S3-02","上机架中心体","组件","S3",[
+  RG(0.95,1.10,Y(D.UG_Y0)-0.26,Y(D.UBT_TOP)-1.40,32,"#7b8ea4"),
+  CY(1.10,1.10,Y(D.UBT_TOP)-1.46,Y(D.UBT_TOP)-1.40,32,"#8fa2b6")
+]));
+add(P("S3-03","上机架支臂 ×6","组件","S3",[
+  BX(0,Y(D.UBT_TOP)-2.50,0,3.40,0.62,0.56,"#71859a")
+],{rep:{n:6,radius:2.72}}));
+add(P("S3-04","上机架外环梁","组件","S3",[
+  RG(4.22,4.48,Y(D.UBT_TOP)-1.70,Y(D.UBT_TOP)-0.18,48,"#66798d")
+]));
+add(P("S3-05","上机架立柱 ×6","组件","S3",[
+  CY(0.24,0.30,Y(D.STATOR_Y1)-0.02,Y(D.UBT_TOP)-0.30,12,"#5f7284")
+],{rep:{n:6,radius:4.42}}));
+add(P("S3-06","上导轴承座","组件","S3",[
+  RG(0.74,1.02,Y(D.UG_Y0),Y(D.UG_Y1),32,"#8496aa")
+]));
+add(P("S3-07","上导轴瓦 ×8","组件","S3",[
+  BX(0,(Y(D.UG_Y0)+Y(D.UG_Y1))/2,0,0.22,0.62,0.16,"#c8a95e")
+],{rep:{n:8,radius:0.76}}));
+add(P("S3-08","上导瓦衬与调整垫 ×8","零件","S3",[
+  BX(0,(Y(D.UG_Y0)+Y(D.UG_Y1))/2,0,0.06,0.58,0.14,"#a98f4e")
+],{rep:{n:8,radius:0.90}}));
+add(P("S3-09","上导绝缘垫","零件","S3",[
+  RG(0.96,1.06,Y(D.UG_Y0)+0.04,Y(D.UG_Y0)+0.09,32,"#5b6f82")
+]));
+add(P("S3-10","上导油槽","组件","S3",[
+  RG(1.02,1.34,Y(D.UG_Y0)-0.34,Y(D.UG_Y1)+0.22,36,"#6b8095")
+]));
+add(P("S3-11","上导油冷却器 ×4","组件","S3",[
+  BX(0,Y(D.UG_Y0)+0.50,0,0.16,0.60,0.42,"#3fa39c")
+],{rep:{n:4,radius:1.18}}));
+add(P("S3-12","上导油位计","零件","S3",[
+  CY(0.05,0.05,Y(D.UG_Y1)+0.24,Y(D.UG_Y1)+0.60,10,"#9fd9ff")
+]));
+add(P("S3-13","上导呼吸器","零件","S3",[
+  CY(0.09,0.06,Y(D.UG_Y1)+0.30,Y(D.UG_Y1)+0.58,12,"#7d8ea2")
+]));
+add(P("S3-14","上导挡油筒","组件","S3",[
+  RG(0.64,0.72,Y(D.UG_Y0)-0.30,Y(D.UG_Y1)+0.10,32,"#7f92a6")
+]));
+add(P("S3-15","上机架盖板 ×6","组件","S3",[
+  BX(0,Y(D.UBT_TOP)-0.16,0,1.44,0.06,1.06,"#55677a")
+],{rep:{n:6,radius:2.98}}));
+add(P("S3-16","上导测温电阻 ×8","组件","S3",[
+  BX(0,Y(D.UG_Y1)+0.04,0,0.04,0.06,0.04,"#e35d4f")
+],{rep:{n:8,radius:0.98}}));
+
+/* ---------- S4 推力轴承 ---------- */
+add(P("S4-01","推力轴承总成","部位","S4",[
+  RG(0.95,2.30,Y(D.THRUST_Y0),Y(D.THRUST_Y1),48,SYS_C.S4)
+]));
+add(P("S4-02","推力头","组件","S4",[
+  CY(1.05,1.05,Y(D.THRUST_Y0)+0.10,Y(D.THRUST_Y1)-0.06,36,"#cbb071")
+]));
+add(P("S4-03","镜板","组件","S4",[
+  RG(0.90,2.02,Y(D.THRUST_Y0)+0.02,Y(D.THRUST_Y0)+0.10,48,"#e2d9b6")
+]));
+add(P("S4-04","推力瓦 ×10","组件","S4",[
+  BX(0,Y(D.THRUST_Y0)+0.00,0,0.86,0.10,0.52,"#c9a24a")
+],{rep:{n:10,radius:1.52}}));
+add(P("S4-05","弹性油箱 ×10","组件","S4",[
+  CY(0.20,0.20,Y(D.THRUST_Y0)-0.34,Y(D.THRUST_Y0)-0.02,16,"#9fb2c6")
+],{rep:{n:10,radius:1.52}}));
+add(P("S4-06","托瓦与抗重螺栓 ×10","零件","S4",[
+  BX(0,Y(D.THRUST_Y0)-0.46,0,0.34,0.12,0.30,"#8a9aad")
+],{rep:{n:10,radius:1.52}}));
+add(P("S4-07","推力绝缘垫","零件","S4",[
+  RG(1.90,2.16,Y(D.THRUST_Y0)-0.06,Y(D.THRUST_Y0)-0.01,48,"#5b6f82")
+]));
+add(P("S4-08","推力油槽","组件","S4",[
+  RG(1.72,2.34,Y(D.THRUST_Y0)-0.62,Y(D.THRUST_Y1)-0.10,40,"#6b8095")
+]));
+add(P("S4-09","推力油冷却器 ×4","组件","S4",[
+  BX(0,Y(D.THRUST_Y0)+0.20,0,0.18,0.62,0.46,"#3fa39c")
+],{rep:{n:4,radius:2.16}}));
+add(P("S4-10","高压油顶起接口 ×10","零件","S4",[
+  CY(0.045,0.045,Y(D.THRUST_Y0)-0.55,Y(D.THRUST_Y0)-0.30,8,"#e35d4f")
+],{rep:{n:10,radius:1.30}}));
+add(P("S4-11","推力瓦测温 ×10","组件","S4",[
+  BX(0,Y(D.THRUST_Y0)+0.10,0,0.05,0.05,0.05,"#ef7a66")
+],{rep:{n:10,radius:1.10}}));
+add(P("S4-12","挡油圈","零件","S4",[
+  RG(2.30,2.40,Y(D.THRUST_Y0)-0.10,Y(D.THRUST_Y1)-0.10,40,"#7d8ea2")
+]));
+
+/* ---------- S5 下机架与下导 ---------- */
+add(P("S5-01","下机架总成","部位","S5",[
+  RG(3.90,4.20,Y(D.LB_Y0),Y(D.LB_Y1),48,SYS_C.S5)
+]));
+add(P("S5-02","下机架中心体","组件","S5",[
+  CY(1.00,1.00,Y(D.LB_Y0)+0.06,Y(D.LB_Y1)-0.05,32,"#66798d")
+]));
+add(P("S5-03","下机架支臂 ×6","组件","S5",[
+  BX(0,(Y(D.LB_Y0)+Y(D.LB_Y1))/2,0,3.60,0.50,0.44,"#5f7284")
+],{rep:{n:6,radius:3.10}}));
+add(P("S5-04","下机架外环","组件","S5",[
+  RG(4.60,4.94,Y(D.LB_Y1)-0.16,Y(D.LB_Y1),48,"#556779")
+]));
+add(P("S5-05","下导轴承座","组件","S5",[
+  RG(0.72,0.98,Y(D.LG_Y0),Y(D.LG_Y1),32,"#7b8ea4")
+]));
+add(P("S5-06","下导轴瓦 ×8","组件","S5",[
+  BX(0,(Y(D.LG_Y0)+Y(D.LG_Y1))/2,0,0.20,0.60,0.15,"#c0a35c")
+],{rep:{n:8,radius:0.74}}));
+add(P("S5-07","下导油槽","组件","S5",[
+  RG(0.98,1.30,Y(D.LG_Y0)-0.30,Y(D.LG_Y1)+0.20,36,"#637a8f")
+]));
+add(P("S5-08","下导油冷却器 ×4","组件","S5",[
+  BX(0,Y(D.LG_Y0)+0.45,0,0.15,0.55,0.40,"#3fa39c")
+],{rep:{n:4,radius:1.14}}));
+add(P("S5-09","下导挡油筒","组件","S5",[
+  RG(0.62,0.70,Y(D.LG_Y0)-0.26,Y(D.LG_Y1)+0.10,32,"#7f92a6")
+]));
+add(P("S5-10","下导测温电阻 ×8","组件","S5",[
+  BX(0,Y(D.LG_Y1)+0.02,0,0.04,0.06,0.04,"#e35d4f")
+],{rep:{n:8,radius:0.94}}));
+
+/* ---------- S6 机械制动与顶起 ---------- */
+add(P("S6-01","机械制动系统","部位","S6",[
+  RG(2.90,3.60,Y(D.BRAKE_Y),Y(D.BRAKE_Y)+0.06,48,"#8c3b30")
+]));
+add(P("S6-02","制动器 ×12","部位","S6",[
+  CY(0.22,0.22,Y(D.BRAKE_Y)-0.42,Y(D.BRAKE_Y)-0.02,16,"#cf5140")
+],{rep:{n:12,radius:3.22}}));
+add(P("S6-03","制动器闸板 ×12","零件","S6",[
+  DS(0.24,Y(D.BRAKE_Y),16,"#e06656",1)
+],{rep:{n:12,radius:3.22}}));
+add(P("S6-04","制动气管环管","组件","S6",[
+  RG(3.40,3.48,Y(D.BRAKE_Y)-0.58,Y(D.BRAKE_Y)-0.50,48,"#8a9aad")
+]));
+add(P("S6-05","制动电磁阀 ×12","零件","S6",[
+  BX(0,Y(D.BRAKE_Y)-0.30,0,0.10,0.16,0.10,"#b8c6d4")
+],{rep:{n:12,radius:3.52}}));
+add(P("S6-06","制动器位置开关 ×12","零件","S6",[
+  BX(0,Y(D.BRAKE_Y)-0.16,0,0.06,0.09,0.05,"#3fe0d0")
+],{rep:{n:12,radius:3.06}}));
+add(P("S6-07","高压顶起泵组","组件","S6",[
+  BX(4.95,Y(D.BRAKE_Y)+0.30,0,0.60,0.55,0.42,"#cf5140"),
+  CY(0.12,0.12,Y(D.BRAKE_Y)+0.85,Y(D.BRAKE_Y)+1.05,12,"#9fb2c6")
+]));
+add(P("S6-08","顶起管路与单向阀","组件","S6",[
+  RG(3.62,3.68,Y(D.BRAKE_Y)-0.42,Y(D.BRAKE_Y)-0.36,48,"#b0bcc8")
+]));
+add(P("S6-09","顶起压力表与溢流阀","组件","S6",[
+  BX(4.95,Y(D.BRAKE_Y)+0.62,0.42,0.14,0.14,0.10,"#e6c470")
+]));
+add(P("S6-10","制动气源接口","边界","S6",[
+  CY(0.08,0.08,Y(D.BRAKE_Y)-0.90,Y(D.BRAKE_Y)-0.62,10,"#9fd9ff")
+]));
+
+/* ---------- S7 通风冷却 ---------- */
+add(P("S7-01","空冷器 ×8","部位","S7",[
+  BX(0,(Y(D.COOL_Y0)+Y(D.COOL_Y1))/2-0.30,0,0.46,1.55,1.02,"#6f8ca0")
+],{rep:{n:8,radius:4.20}}));
+add(P("S7-02","空冷器进出水管 ×8","组件","S7",[
+  CY(0.055,0.055,Y(D.COOL_Y0)-0.26,Y(D.COOL_Y0)+0.12,8,"#67c9c0")
+],{rep:{n:8,radius:4.60}}));
+add(P("S7-03","空冷器进出水阀 ×16","零件","S7",[
+  BX(0,Y(D.COOL_Y0)-0.34,0,0.085,0.12,0.085,"#8a9aad")
+],{rep:{n:16,radius:4.61}}));
+add(P("S7-04","冷却水流量与温度表 ×8","组件","S7",[
+  BX(0,Y(D.COOL_Y1)+0.24,0,0.095,0.12,0.075,"#e6c470")
+],{rep:{n:8,radius:4.62}}));
+add(P("S7-05","风路挡板与导风板 ×8","组件","S7",[
+  BX(0,Y(D.COOL_Y0)+0.20,0,0.52,0.10,0.30,"#6b8095")
+],{rep:{n:8,radius:4.38}}));
+add(P("S7-06","空气加热器 ×4","组件","S7",[
+  BX(0,Y(D.BRAKE_Y)+0.55,0,0.42,0.26,0.24,"#cf7a3a")
+],{rep:{n:4,radius:4.10}}));
+add(P("S7-07","空气循环干燥装置","组件","S7",[
+  BX(4.95,Y(D.FLOOR)+0.35,-0.9,0.60,0.70,0.50,"#67c9c0")
+]));
+add(P("S7-08","机坑通风接口","边界","S7",[
+  CY(0.16,0.16,Y(D.PIT_TOP)+0.10,Y(D.PIT_TOP)+0.45,12,"#9fd9ff")
+]));
+
+/* ---------- S8 主轴与主轴密封 ---------- */
+add(P("S8-01","主轴边界（联轴）","边界","S8",[
+  CY(D.SHAFT_R-0.02,D.SHAFT_R-0.02,Y(D.SHAFT_Y0)-0.02,Y(D.SHAFT_Y0)+0.55,24,"#4aa8ff")
+]));
+add(P("S8-02","主轴","组件","S8",[
+  CY(D.SHAFT_R,D.SHAFT_R,Y(D.SHAFT_Y0)+0.50,Y(D.ROTOR_Y0)+0.45,32,"#9aa9ba")
+]));
+add(P("S8-03","主轴法兰","组件","S8",[
+  RG(0.60,0.92,Y(D.ROTOR_Y0)-0.26,Y(D.ROTOR_Y0),32,"#8d9cae")
+]));
+add(P("S8-04","联轴螺栓 ×12","零件","S8",[
+  CY(0.045,0.045,Y(D.SHAFT_Y0)+0.30,Y(D.SHAFT_Y0)+0.52,8,"#c8d4e0")
+],{rep:{n:12,radius:0.72}}));
+add(P("S8-05","主轴密封总成","部位","S8",[
+  RG(0.60,1.00,Y(D.SEAL_Y0),Y(D.SEAL_Y1),40,"#9aa9ba")
+]));
+add(P("S8-06","三瓣抗磨环","组件","S8",[
+  RG(0.58,0.64,Y(D.SEAL_Y0)+0.10,Y(D.SEAL_Y1)-0.08,36,"#b8c6d4")
+]));
+add(P("S8-07","四瓣密封环","组件","S8",[
+  RG(0.64,0.78,Y(D.SEAL_Y0)+0.12,Y(D.SEAL_Y1)-0.14,36,"#8d9cae")
+]));
+add(P("S8-08","活动环","组件","S8",[
+  RG(0.78,0.90,Y(D.SEAL_Y0)+0.16,Y(D.SEAL_Y1)-0.20,36,"#a9b8c8")
+]));
+add(P("S8-09","压紧弹簧 ×12","零件","S8",[
+  CY(0.035,0.035,Y(D.SEAL_Y1)-0.06,Y(D.SEAL_Y1)+0.10,8,"#e6c470")
+],{rep:{n:12,radius:0.84}}));
+add(P("S8-10","密封支座","组件","S8",[
+  RG(0.90,1.10,Y(D.SEAL_Y0)-0.10,Y(D.SEAL_Y1)+0.06,36,"#7f92a6")
+]));
+add(P("S8-11","水槽与盖板","组件","S8",[
+  RG(0.72,1.06,Y(D.SEAL_Y0)+0.02,Y(D.SEAL_Y0)+0.14,36,"#67c9c0")
+]));
+add(P("S8-12","主轴密封供水管","组件","S8",[
+  CY(0.055,0.055,Y(D.SEAL_Y0)+0.20,Y(D.SEAL_Y0)+1.15,10,"#3fa39c")
+]));
+add(P("S8-13","密封双筒过滤器","组件","S8",[
+  BX(4.95,Y(D.SEAL_Y0)+0.95,0.9,0.36,0.44,0.30,"#67c9c0")
+]));
+add(P("S8-14","磨损检测与测温","组件","S8",[
+  BX(0,Y(D.SEAL_Y1)+0.16,0,0.06,0.10,0.05,"#e35d4f")
+],{rep:{n:4,radius:0.96}}));
+
+/* ---------- S9 电气一次与出线 ---------- */
+add(P("S9-01","出口断路器 GCB","部位","S9",[
+  BX(4.92,Y(D.FLOOR)+0.85,-3.30,1.10,1.90,1.10,"#6d5c44"),
+  CY(0.18,0.18,Y(D.FLOOR)+1.85,Y(D.FLOOR)+2.65,12,"#9fb2c6")
+]));
+add(P("S9-02","离相封闭母线","组件","S9",[
+  BX(4.38,Y(D.FLOOR)+2.60,-2.55,1.35,0.52,0.52,"#a8482a")
+]));
+add(P("S9-03","母线 PT 与避雷器柜","组件","S9",[
+  BX(4.95,Y(D.FLOOR)+0.50,-2.10,0.86,1.55,0.64,"#5d7392")
+]));
+add(P("S9-04","中性点接地变压器柜","组件","S9",[
+  BX(4.98,Y(D.BRAKE_Y)+0.55,1.95,0.76,1.26,0.62,"#5d7392")
+]));
+add(P("S9-05","中性点 CT 与电缆","组件","S9",[
+  CY(0.10,0.10,Y(D.BRAKE_Y)+0.30,Y(D.BRAKE_Y)+1.20,10,"#c8d4e0")
+]));
+add(P("S9-06","限流电抗器","组件","S9",[
+  CY(0.26,0.26,Y(D.BRAKE_Y)+2.30,Y(D.BRAKE_Y)+3.10,16,"#8a7a5a")
+]));
+add(P("S9-07","换相刀闸","组件","S9",[
+  BX(5.10,Y(D.BRAKE_Y)+1.55,-2.10,0.78,0.28,0.56,"#8ea6c4")
+]));
+add(P("S9-08","启动刀闸与启动母线","组件","S9",[
+  BX(5.10,Y(D.BRAKE_Y)+1.95,-1.20,0.78,0.26,0.52,"#8ea6c4"),
+  CY(0.16,0.16,Y(D.BRAKE_Y)+2.05,Y(D.BRAKE_Y)+2.55,10,"#b0552f")
+]));
+add(P("S9-09","电气制动开关","组件","S9",[
+  BX(5.02,Y(D.BRAKE_Y)+1.10,-0.30,0.58,0.42,0.48,"#8ea6c4")
+]));
+add(P("S9-10","SFC 接口母线与滤波","组件","S9",[
+  BX(5.30,Y(D.BRAKE_Y)+1.60,-0.30,0.86,0.52,0.34,"#5d7392")
+]));
+
+/* ---------- S10 消防与监测 ---------- */
+add(P("S10-01","CO2 灭火系统","部位","S10",[
+  RG(5.05,5.45,Y(D.FLOOR)-1.10,Y(D.FLOOR)-0.90,40,"#8e2b21")
+]));
+add(P("S10-02","CO2 喷头 ×12","组件","S10",[
+  CY(0.055,0.03,Y(D.STATOR_Y1)+0.10,Y(D.STATOR_Y1)+0.26,10,"#e2665a")
+],{rep:{n:12,radius:4.70}}));
+add(P("S10-03","CO2 瓶组与选择阀","组件","S10",[
+  BX(3.95,Y(D.PIT_BOT)+0.45,-3.60,0.90,1.50,0.55,"#c0392b")
+]));
+add(P("S10-04","气体探测器 ×6","组件","S10",[
+  BX(0,Y(D.FLOOR)-0.30,0,0.10,0.12,0.08,"#e2665a")
+],{rep:{n:6,radius:4.96}}));
+add(P("S10-05","火灾报警控制盘","组件","S10",[
+  BX(5.15,Y(D.PIT_TOP)-1.15,1.30,0.66,0.86,0.22,"#7a2a20")
+]));
+add(P("S10-06","振动/摆度/气隙传感器","组件","S10",[
+  BX(0,Y(D.UG_Y1)+0.22,0,0.07,0.10,0.05,"#3fe0d0")
+],{rep:{n:6,radius:1.12}}));
+add(P("S10-07","油雾吸收装置","组件","S10",[
+  BX(5.00,Y(D.FLOOR)+1.30,2.40,0.44,0.58,0.38,"#7b8b9c")
+]));
+
+/* ==================================================================
+   3. 几何生成
+   ================================================================== */
+var MESH = {};   // partId -> faces
+function rotY(x,z,a){ var c=Math.cos(a),s=Math.sin(a); return [x*c+z*s, -x*s+z*c]; }
+function pushPoly(arr,vs,c){ arr.push({v:vs,c:c}); }
+
+function genCyl(p,arr){
+  var seg=Math.max(6,p.seg||32), r1=p.r1!==undefined?p.r1:p.r, r2=p.r2!==undefined?p.r2:r1;
+  var y0=p.y0,y1=p.y1,c=p.c;
+  for(var i=0;i<seg;i++){
+    var a0=i/seg*Math.PI*2, a1=(i+1)/seg*Math.PI*2;
+    var s0=Math.sin(a0),c0=Math.cos(a0),s1=Math.sin(a1),c1=Math.cos(a1);
+    pushPoly(arr,[[r1*c0,y0,r1*s0],[r1*c1,y0,r1*s1],[r2*c1,y1,r2*s1],[r2*c0,y1,r2*s0]],c);
+    if(p.cap){
+      pushPoly(arr,[[0,y1,0],[r2*c0,y1,r2*s0],[r2*c1,y1,r2*s1]],c);
+      pushPoly(arr,[[0,y0,0],[r1*c1,y0,r1*s1],[r1*c0,y0,r1*s0]],c);
+    }
+  }
+}
+function genRing(p,arr){
+  var seg=Math.max(8,p.seg||40),ri=p.ri,ro=p.ro,y0=p.y0,y1=p.y1,c=p.c;
+  for(var i=0;i<seg;i++){
+    var a0=i/seg*Math.PI*2,a1=(i+1)/seg*Math.PI*2;
+    var s0=Math.sin(a0),c0=Math.cos(a0),s1=Math.sin(a1),c1=Math.cos(a1);
+    pushPoly(arr,[[ro*c0,y1,ro*s0],[ro*c1,y1,ro*s1],[ri*c1,y1,ri*s1],[ri*c0,y1,ri*s0]],c);       // top
+    pushPoly(arr,[[ro*c0,y0,ro*s0],[ri*c0,y0,ri*s0],[ri*c1,y0,ri*s1],[ro*c1,y0,ro*s1]],c);       // bottom
+    pushPoly(arr,[[ro*c0,y0,ro*s0],[ro*c1,y0,ro*s1],[ro*c1,y1,ro*s1],[ro*c0,y1,ro*s0]],c);       // outer
+    pushPoly(arr,[[ri*c0,y0,ri*s0],[ri*c0,y1,ri*s0],[ri*c1,y1,ri*s1],[ri*c1,y0,ri*s1]],c);       // inner
+  }
+}
+function genDisc(p,arr){
+  var seg=Math.max(8,p.seg||40),r=p.r,y=p.y,c=p.c,up=(p.dir!==-1);
+  for(var i=0;i<seg;i++){
+    var a0=i/seg*Math.PI*2,a1=(i+1)/seg*Math.PI*2;
+    var s0=Math.sin(a0),c0=Math.cos(a0),s1=Math.sin(a1),c1=Math.cos(a1);
+    if(up) pushPoly(arr,[[0,y,0],[r*c0,y,r*s0],[r*c1,y,r*s1]],c);
+    else   pushPoly(arr,[[0,y,0],[r*c1,y,r*s1],[r*c0,y,r*s0]],c);
+  }
+}
+function genBox(p,arr){
+  var x=p.x,y=p.y,z=p.z,w=p.w/2,h=p.h/2,d=p.d/2,c=p.c;
+  var A=[x-w,y-h,z-d],B=[x+w,y-h,z-d],C=[x+w,y-h,z+d],Dd=[x-w,y-h,z+d];
+  var E=[x-w,y+h,z-d],F=[x+w,y+h,z-d],G=[x+w,y+h,z+d],H=[x-w,y+h,z+d];
+  pushPoly(arr,[E,F,G,H],c); pushPoly(arr,[A,Dd,C,B],c);
+  pushPoly(arr,[A,B,F,E],c); pushPoly(arr,[B,C,G,F],c);
+  pushPoly(arr,[C,Dd,H,G],c); pushPoly(arr,[Dd,A,E,H],c);
+}
+function genPrim(p,arr){
+  if(p.k==="cyl") genCyl(p,arr);
+  else if(p.k==="ring") genRing(p,arr);
+  else if(p.k==="disc") genDisc(p,arr);
+  else if(p.k==="box") genBox(p,arr);
+}
+function buildPart(p){
+  var arr=[];
+  var rep=p.rep;
+  if(rep && rep.n>1){
+    for(var i=0;i<rep.n;i++){
+      var a=i/rep.n*Math.PI*2;
+      var yy=rep.span?rep.span[0]+(rep.span[1]-rep.span[0])*(i/(rep.n-1||1)):null;
+      for(var k=0;k<p.prims.length;k++){
+        var q=JSON.parse(JSON.stringify(p.prims[k]));
+        if(q.k==="box"){
+          var rp=rotY(q.x||0,q.z||0,a);
+          q.x=rp[0]+(rep.radius?Math.sin(a)*rep.radius:0);
+          q.z=rp[1]+(rep.radius?Math.cos(a)*rep.radius:0);
+          if(yy!==null){ q.y=yy; }
+        }else{
+          if(yy!==null){ var hh=(q.y1-q.y0); q.y0=yy; q.y1=yy+hh; }
+          var R=rep.radius||0, n0=arr.length;
+          genPrim(q,arr);
+          if(R){ var dx=Math.sin(a)*R, dz=Math.cos(a)*R;
+            for(var t=n0;t<arr.length;t++){ var vv=arr[t].v;
+              for(var u=0;u<vv.length;u++){ vv[u][0]+=dx; vv[u][2]+=dz; } } }
+          continue;
+        }
+        genPrim(q,arr);
+      }
+    }
+  }else{
+    for(var j=0;j<p.prims.length;j++) genPrim(p.prims[j],arr);
+  }
+  MESH[p.id]=arr;
+}
+PARTS.forEach(buildPart);
+
+/* ==================================================================
+   4. 相机 / 投影
+   ================================================================== */
+var cv=document.getElementById("cv"), ctx=cv.getContext("2d");
+var W=0,H=0,DPR=Math.min(2,window.devicePixelRatio||1);
+var cam={yaw:-0.66,pitch:0.20,dist:21.5,tx:0,ty:10.9,tz:0};
+var opts={pit:false,base:false,lab:false,cut:false,cutZ:0};
+var VIEW={eye:{x:0,y:0,z:0},f:{x:0,y:0,z:1},r:{x:1,y:0,z:0},u:{x:0,y:1,z:0}};
+var FL=1;
+
+function resize(){
+  W=cv.clientWidth; H=cv.clientHeight;
+  cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+function setupView(){
+  var cp=Math.cos(cam.pitch), sp=Math.sin(cam.pitch);
+  var dir={x:Math.sin(cam.yaw)*cp, y:sp, z:Math.cos(cam.yaw)*cp};
+  var eye={x:cam.tx+dir.x*cam.dist, y:cam.ty+dir.y*cam.dist, z:cam.tz+dir.z*cam.dist};
+  var f={x:-dir.x,y:-dir.y,z:-dir.z};
+  var r0={x:Math.cos(cam.yaw),y:0,z:-Math.sin(cam.yaw)};
+  var u={x:r0.y*f.z-r0.z*f.y, y:r0.z*f.x-r0.x*f.z, z:r0.x*f.y-r0.y*f.x};
+  var ln=Math.hypot(u.x,u.y,u.z)||1; u.x/=ln;u.y/=ln;u.z/=ln;
+  VIEW={eye:eye,f:f,r:r0,u:u};
+  FL=Math.min(W,H)*1.15;
+}
+function project(p){
+  var e=VIEW.eye,f=VIEW.f,r=VIEW.r,u=VIEW.u;
+  var dx=p[0]-e.x, dy=p[1]-e.y, dz=p[2]-e.z;
+  var cz=dx*f.x+dy*f.y+dz*f.z;
+  if(cz<0.25) return null;
+  var cx=dx*r.x+dy*r.y+dz*r.z;
+  var cy=dx*u.x+dy*u.y+dz*u.z;
+  return {x:W/2+cx/cz*FL, y:H/2-cy/cz*FL, z:cz};
+}
+function nrm(a,b,c){
+  var ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+  var vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+  var nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+  var l=Math.hypot(nx,ny,nz)||1;
+  return {x:nx/l,y:ny/l,z:nz/l};
+}
+function centroid(v){ var x=0,y=0,z=0; for(var i=0;i<v.length;i++){x+=v[i][0];y+=v[i][1];z+=v[i][2];} var n=v.length; return [x/n,y/n,z/n]; }
+function hex2rgb(h){
+  h=h.charAt(0)==="#" ? h.slice(1) : h;
+  if(h.length===3) h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+  var n=parseInt(h,16);
+  if(isNaN(n)) return [140,160,180];
+  return [(n>>16)&255,(n>>8)&255,n&255];
+}
+
+/* 光照 */
+var LO={x:0.42,y:0.82,z:0.38}; { var ln=Math.hypot(LO.x,LO.y,LO.z); LO.x/=ln;LO.y/=ln;LO.z/=ln; }
+var HALF={x:LO.x*0.5, y:(LO.y+1)*0.5, z:LO.z*0.5}; { var l2=Math.hypot(HALF.x,HALF.y,HALF.z); HALF.x/=l2;HALF.y/=l2;HALF.z/=l2; }
+
+/* ==================================================================
+   5. 场景（机墩 / 基础 / 坐标）
+   ================================================================== */
+var SCENE_PIT=[], SCENE_BASE=[];
+(function(){
+  var seg=56, r0=D.PIT_R, y0=Y(D.PIT_BOT), y1=Y(D.PIT_TOP);
+  // 机坑只画"口部环 + 底部环"，不画整圈壁面：整圈半透明壁会把定子/转子/机架全部遮住
+  function ringBand(ys,ye,rr,thick,cc){
+    for(var i=0;i<seg;i++){
+      var a0=i/seg*Math.PI*2,a1=(i+1)/seg*Math.PI*2;
+      var s0=Math.sin(a0),c0=Math.cos(a0),s1=Math.sin(a1),c1=Math.cos(a1);
+      pushPoly(SCENE_PIT,[[rr*c0,ys,rr*s0],[rr*c1,ys,rr*s1],[rr*c1,ye,rr*s1],[rr*c0,ye,rr*s0]],cc);
+      pushPoly(SCENE_PIT,[[(rr+thick)*c0,ys,(rr+thick)*s0],[(rr+thick)*c1,ys,(rr+thick)*s1],[(rr+thick)*c1,ye,(rr+thick)*s1],[(rr+thick)*c0,ye,(rr+thick)*s0]],cc);
+    }
+  }
+  ringBand(y1-0.55,y1,r0,0.12,"#3a4e66");
+  ringBand(y0,y0+0.40,r0,0.12,"#2b3949");
+  // 8 根机墩壁柱
+  for(var k=0;k<8;k++){
+    var a=k/8*Math.PI*2;
+    var px=Math.cos(a)*(r0+0.42), pz=Math.sin(a)*(r0+0.42);
+    pushPoly(SCENE_PIT,[[px-0.28,y0,pz-0.28],[px+0.28,y0,pz-0.28],[px+0.28,y1,pz-0.28],[px-0.28,y1,pz-0.28]],"#37475a");
+    pushPoly(SCENE_PIT,[[px-0.28,y0,pz+0.28],[px-0.28,y1,pz+0.28],[px+0.28,y1,pz+0.28],[px+0.28,y0,pz+0.28]],"#2f3d4f");
+    pushPoly(SCENE_PIT,[[px-0.28,y0,pz-0.28],[px-0.28,y1,pz-0.28],[px-0.28,y1,pz+0.28],[px-0.28,y0,pz+0.28]],"#334356");
+    pushPoly(SCENE_PIT,[[px+0.28,y0,pz-0.28],[px+0.28,y0,pz+0.28],[px+0.28,y1,pz+0.28],[px+0.28,y1,pz-0.28]],"#293546");
+  }
+  // 基础板
+  var rr=6.20, yb=y0-0.40;
+  for(var j=0;j<seg;j++){
+    var b0=j/seg*Math.PI*2,b1=(j+1)/seg*Math.PI*2;
+    var q0=Math.sin(b0),d0=Math.cos(b0),q1=Math.sin(b1),d1=Math.cos(b1);
+    // 侧裙（压暗）
+    pushPoly(SCENE_BASE,[[rr*d0,yb,rr*q0],[rr*d1,yb,rr*q1],[rr*d1,y0,rr*q1],[rr*d0,y0,rr*q0]],"#16202b");
+    // 台面（略亮，带一点反光感）
+    pushPoly(SCENE_BASE,[[0,y0,0],[rr*d0,y0,rr*q0],[rr*d1,y0,rr*q1],[0,y0,0]],"#202e3d");
+  }
+})();
+
+/* ==================================================================
+   6. 渲染
+   ================================================================== */
+var showKinds={};
+function collectFaces(){
+  var out=[];
+  var ids=Object.keys(MESH);
+  for(var i=0;i<ids.length;i++){
+    var id=ids[i], faces=MESH[id];
+    for(var j=0;j<faces.length;j++){
+      var f=faces[j];
+      var ax=f.v[0],bx=f.v[1],cx2=f.v[2];
+      var n=nrm(ax,bx,cx2);
+      var ce=centroid(f.v);
+      if(opts.cut && ce[2]>opts.cutZ) continue;
+      var dd=n.x*VIEW.eye.x+n.y*VIEW.eye.y+n.z*VIEW.eye.z;
+      if(dd<0){ n={x:-n.x,y:-n.y,z:-n.z}; }
+      var pr=[],ok=true;
+      for(var k=0;k<f.v.length;k++){
+        var P2=project(f.v[k]);
+        if(!P2){ ok=false; break; }
+        pr.push(P2);
+      }
+      if(!ok) continue;
+      var zmin=1e9, zmax=-1e9;
+      for(var k2=0;k2<f.v.length;k2++){
+        var zz=f.v[k2][0]*VIEW.f.x+f.v[k2][1]*VIEW.f.y+f.v[k2][2]*VIEW.f.z;
+        if(zz<zmin) zmin=zz; if(zz>zmax) zmax=zz;
+      }
+      out.push({pr:pr,n:n,c:f.c,id:id,z:zmin,zm:zmax});
+    }
+  }
+  return out;
+}
+var lastFps=60, fAcc=0, fCnt=0, lastT=0, hoverId=null, selId=null;
+var rollState=0;
+
+function shadeFace(f){
+  var rgb=hex2rgb(f.c);
+  var ndl=Math.max(0, f.n.x*LO.x+f.n.y*LO.y+f.n.z*LO.z);
+  var hv=Math.max(0, f.n.x*HALF.x+f.n.y*HALF.y+f.n.z*HALF.z);
+  var spec=Math.pow(hv,42)*0.55;
+  var rim=Math.pow(1-Math.min(1,Math.abs(f.n.x*VIEW.f.x+f.n.y*VIEW.f.y+f.n.z*VIEW.f.z)),3)*0.42;
+  var amb=0.20;
+  var y=f.n.y;
+  var ao=0.86+0.14*Math.min(1,Math.max(0,(y+1)/2));
+  var k=amb+0.92*ndl;
+  var r=Math.min(255, rgb[0]*k*ao + 255*spec + 56*rim);
+  var g=Math.min(255, rgb[1]*k*ao + 255*spec*0.98 + 132*rim);
+  var b=Math.min(255, rgb[2]*k*ao + 255*spec*0.92 + 210*rim);
+  // fog
+  var t=Math.min(1,Math.max(0,(f.z*100-24)/(105-24)));
+  r=r*(1-t*0.55)+8*t; g=g*(1-t*0.55)+16*t; b=b*(1-t*0.55)+28*t;
+  return "rgb("+(r|0)+","+(g|0)+","+(b|0)+")";
+}
+
+function drawGrid(){
+  var y=Y(D.PIT_BOT)-0.8;
+  ctx.lineWidth=1;
+  ctx.strokeStyle="rgba(64,140,190,.13)";
+  ctx.beginPath();
+  for(var i=-8;i<=8;i++){
+    var a=project([i*1.5,y,-12]),b=project([i*1.5,y,12]);
+    if(a&&b){ ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); }
+    var c=project([-12,y,i*1.5]),d=project([12,y,i*1.5]);
+    if(c&&d){ ctx.moveTo(c.x,c.y); ctx.lineTo(d.x,d.y); }
+  }
+  ctx.stroke();
+}
+function drawShadow(){
+  var y=Y(D.PIT_BOT)-0.75, r=D.PIT_R+1.4;
+  var pts=[],ok=true;
+  for(var i=0;i<48;i++){
+    var a=i/48*Math.PI*2;
+    var p=project([Math.cos(a)*r,y,Math.sin(a)*r]);
+    if(!p){ ok=false;break; } pts.push(p);
+  }
+  if(!ok) return;
+  var c0=project([0,y,0]); if(!c0) return;
+  var g=ctx.createRadialGradient(c0.x,c0.y,2,c0.x,c0.y,Math.abs(pts[0].x-c0.x)*1.05);
+  g.addColorStop(0,"rgba(0,0,0,.62)");
+  g.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.save(); ctx.beginPath();
+  for(var j=0;j<pts.length;j++){ j?ctx.lineTo(pts[j].x,pts[j].y):ctx.moveTo(pts[j].x,pts[j].y); }
+  ctx.closePath(); ctx.fillStyle=g; ctx.fill(); ctx.restore();
+}
+
+var LABELS=[
+  {id:"S1-01",off:[-0.8,0.4]},{id:"S2-06",off:[1.0,-0.2]},
+  {id:"S3-01",off:[-0.6,-0.6]},{id:"S4-01",off:[0.9,0.3]},
+  {id:"S5-01",off:[-0.9,0.4]},{id:"S6-02",off:[0.8,0.5]},
+  {id:"S7-01",off:[0.9,-0.4]},{id:"S8-05",off:[-0.9,-0.3]},
+  {id:"S9-01",off:[0.8,-0.5]},{id:"S10-01",off:[-0.7,0.6]}
+];
+function anchorOf(id){
+  var fs=MESH[id]; if(!fs||!fs.length) return null;
+  var best=null;
+  for(var i=0;i<fs.length;i++){
+    var ce=centroid(fs[i].v);
+    if(!best || ce[2]>best[2]) best=ce;
+  }
+  return best;
+}
+function drawLabels(){
+  var hot = selId||hoverId;
+  if(!hot) return;
+  for(var i=0;i<LABELS.length;i++){
+    var L=LABELS[i]; if(L.id!==hot) continue;
+    var a=anchorOf(L.id); if(!a) continue;
+    var p=project(a); if(!p) continue;
+    var txt=(L.id+" "+partById(L.id).name);
+    var isHot = (L.id===hot);
+    ctx.save();
+    ctx.font="11px 'Microsoft YaHei',system-ui,sans-serif";
+    var tw=ctx.measureText(txt).width;
+    var x=p.x+L.off[0]*36, y=p.y+L.off[1]*32;
+    var bw=tw+12, bh=18;
+    var rectX = L.off[0]>=0 ? x : x-bw, rectY = y-bh/2;
+    ctx.strokeStyle=isHot?"rgba(63,224,208,.9)":"rgba(120,190,240,.42)";
+    ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(L.off[0]>=0?rectX:rectX+bw,y); ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x,p.y,2.2,0,Math.PI*2);
+    ctx.fillStyle=isHot?"#3fe0d0":"rgba(120,190,240,.85)"; ctx.fill();
+    roundRect(rectX,rectY,bw,bh,3);
+    ctx.fillStyle=isHot?"rgba(8,42,46,.92)":"rgba(6,16,26,.80)";
+    ctx.fill(); ctx.strokeStyle=isHot?"rgba(63,224,208,.9)":"rgba(120,190,240,.28)"; ctx.stroke();
+    ctx.fillStyle=isHot?"#eafffd":"#d6e9ff";
+    ctx.fillText(txt, rectX+6, rectY+12.5);
+    ctx.restore();
+  }
+}
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath();
+}
+
+function render(now){
+  if(!lastT) lastT=now;
+  var dt=Math.min(0.1,(now-lastT)/1000); lastT=now;
+  fAcc+=dt; fCnt++;
+  if(fAcc>0.5){ lastFps=Math.round(fCnt/fAcc); fAcc=0; fCnt=0; }
+
+  setupView();
+  ctx.clearRect(0,0,W,H);
+  drawGrid();
+  drawShadow();
+  drawScene(SCENE_PIT, opts.pit);
+  drawScene(SCENE_BASE, opts.base);
+
+  var faces=collectFaces();
+  faces.sort(function(a,b){ return b.z-a.z; });
+
+  var hot = selId||hoverId;
+  var pulse = 0.5+0.5*Math.sin(now/240);
+  for(var i=0;i<faces.length;i++){
+    var f=faces[i];
+    var p0=f.pr[0];
+    ctx.beginPath();
+    ctx.moveTo(p0.x,p0.y);
+    for(var k=1;k<f.pr.length;k++) ctx.lineTo(f.pr[k].x,f.pr[k].y);
+    ctx.closePath();
+    ctx.globalAlpha = (selId && f.id!==selId) ? 0.40 : 1;
+    ctx.fillStyle=shadeFace(f);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    if(f.id===hot){
+      ctx.fillStyle="rgba(255,168,64,0.05)"; ctx.fill();
+      ctx.lineWidth=0.62;
+      ctx.strokeStyle="rgba(96,168,224,.30)";
+    }else{
+      ctx.lineWidth=0.62;
+      ctx.strokeStyle="rgba(96,168,224,.30)";
+    }
+    ctx.stroke();
+  }
+  if(selId && MESH[selId]){
+    var em={}, ek=[];
+    for(var qi=0;qi<faces.length;qi++){
+      var qf=faces[qi]; if(qf.id!==selId||!qf.pr) continue;
+      var pp=qf.pr, nn=pp.length; if(nn<3) continue;
+      var ar=0;
+      for(var ai=0;ai<nn;ai++){ var a1=pp[ai], a2=pp[(ai+1)%nn]; if(!a1||!a2) continue; ar += a1.x*a2.y - a2.x*a1.y; }
+      var sg=(ar>=0)?1:-1;
+      for(var vi=0;vi<nn;vi++){
+        var A=pp[vi], B=pp[(vi+1)%nn]; if(!A||!B) continue;
+        var k1=Math.round(A.x)+","+Math.round(A.y), k2=Math.round(B.x)+","+Math.round(B.y);
+        if(k1===k2) continue;
+        var kk=(k1<k2)?(k1+"|"+k2):(k2+"|"+k1);
+        if(em[kk]){ em[kk].n++; if(em[kk].sg!==sg) em[kk].df=true; }
+        else { em[kk]={n:1,sg:sg,df:false,a:A,b:B}; ek.push(kk); }
+      }
+    }
+    var edgeN=0;
+    ctx.save(); ctx.setLineDash([]); ctx.lineCap="round";
+    for(var ei=0;ei<ek.length;ei++){
+      var e=em[ek[ei]];
+      if(!(e.n===1 || e.df)) continue;
+      edgeN++;
+      ctx.beginPath(); ctx.moveTo(e.a.x,e.a.y); ctx.lineTo(e.b.x,e.b.y);
+      ctx.lineWidth=9.0; ctx.strokeStyle="rgba(255,150,40,0.10)"; ctx.stroke();
+      ctx.lineWidth=5.0; ctx.strokeStyle="rgba(255,162,60,0.16)"; ctx.stroke();
+      ctx.lineWidth=2.7+0.9*pulse; ctx.strokeStyle="rgba(255,150,26,"+(0.92+0.08*pulse).toFixed(3)+")"; ctx.stroke();
+    }
+    if(edgeN===0){
+      var vp=[];
+      for(var hi=0;hi<ek.length;hi++) vp.push(em[ek[hi]].a);
+      if(vp.length>2){
+        vp.sort(function(p,q){ return (p.x-q.x)||(p.y-q.y); });
+        var crs=function(o,p,q){ return (p.x-o.x)*(q.y-o.y)-(p.y-o.y)*(q.x-o.x); };
+        var lo=[], i2;
+        for(i2=0;i2<vp.length;i2++){ while(lo.length>=2 && crs(lo[lo.length-2],lo[lo.length-1],vp[i2])<=0) lo.pop(); lo.push(vp[i2]); }
+        var up=[];
+        for(i2=vp.length-1;i2>=0;i2--){ while(up.length>=2 && crs(up[up.length-2],up[up.length-1],vp[i2])<=0) up.pop(); up.push(vp[i2]); }
+        var hull=lo.slice(0,-1).concat(up.slice(0,-1));
+        if(hull.length>2){
+          ctx.beginPath(); ctx.moveTo(hull[0].x,hull[0].y);
+          for(i2=1;i2<hull.length;i2++) ctx.lineTo(hull[i2].x,hull[i2].y);
+          ctx.closePath();
+          ctx.lineWidth=9.0; ctx.strokeStyle="rgba(255,150,40,0.10)"; ctx.stroke();
+          ctx.lineWidth=5.0; ctx.strokeStyle="rgba(255,162,60,0.16)"; ctx.stroke();
+          ctx.lineWidth=2.7+0.9*pulse; ctx.strokeStyle="rgba(255,150,26,0.98)"; ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+  }
+  if(opts.lab || selId) drawLabels();
+  drawHUD();
+  requestAnimationFrame(render);
+}
+function drawScene(faces,on){
+  if(!on) return;
+  var arr=[];
+  for(var i=0;i<faces.length;i++){
+    var f=faces[i],pr=[],ok=true;
+    for(var k=0;k<f.v.length;k++){ var q=project(f.v[k]); if(!q){ok=false;break;} pr.push(q); }
+    if(ok) arr.push({pr:pr,c:f.c,z:centroid(f.v)[2]});
+  }
+  arr.sort(function(a,b){return b.z-a.z;});
+  for(var j=0;j<arr.length;j++){
+    var g=arr[j],p0=g.pr[0];
+    ctx.beginPath(); ctx.moveTo(p0.x,p0.y);
+    for(var m=1;m<g.pr.length;m++) ctx.lineTo(g.pr[m].x,g.pr[m].y);
+    ctx.closePath();
+    var rgb=hex2rgb(g.c);
+    ctx.fillStyle="rgba("+rgb[0]+","+rgb[1]+","+rgb[2]+",0.42)";
+    ctx.fill(); ctx.strokeStyle="rgba(80,140,190,.16)"; ctx.lineWidth=0.6; ctx.stroke();
+  }
+}
+function drawHUD(){
+  // 左下比例尺
+  ctx.save();
+  ctx.strokeStyle="rgba(140,200,240,.55)"; ctx.lineWidth=1;
+  var x0=18,y0=H-46;
+  ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x0+60,y0); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x0,y0-4); ctx.lineTo(x0,y0+4);
+  ctx.moveTo(x0+60,y0-4); ctx.lineTo(x0+60,y0+4); ctx.stroke();
+  ctx.fillStyle="rgba(150,200,235,.75)"; ctx.font="10.5px Consolas,monospace";
+  ctx.fillText("0        5 m",x0-2,y0+15);
+  // 右上坐标轴
+  var ox=W-58, oy=H-58;
+  axis(ox,oy,[1,0,0],"X","#e35d4f");
+  axis(ox,oy,[0,1,0],"Y","#4aa8ff");
+  axis(ox,oy,[0,0,1],"Z","#3fe0d0");
+  ctx.restore();
+  document.getElementById("f2").textContent = "面片 "+totalFaces()+" · "+lastFps+" fps · 基准 EL 305.000";
+  document.getElementById("badgeState").textContent = opts.cut?"SECTION":"LIVE";
+}
+function axis(ox,oy,v,label,col){
+  var e=VIEW.eye;
+  var px={x:ox + (v[0]*VIEW.r.x+v[1]*VIEW.r.y+v[2]*VIEW.r.z)*26,
+          y:oy - (v[0]*VIEW.u.x+v[1]*VIEW.u.y+v[2]*VIEW.u.z)*26};
+  ctx.strokeStyle=col; ctx.lineWidth=1.6;
+  ctx.beginPath(); ctx.moveTo(ox,oy); ctx.lineTo(px.x,px.y); ctx.stroke();
+  ctx.fillStyle=col; ctx.font="10px Consolas,monospace";
+  ctx.fillText(label,px.x+3,px.y-2);
+}
+function totalFaces(){ var n=0,k=Object.keys(MESH); for(var i=0;i<k.length;i++) n+=MESH[k[i]].length; return n; }
+
+/* ==================================================================
+   7. 交互
+   ================================================================== */
+var drag=null;
+cv.addEventListener("mousedown",function(e){
+  if(e.button===2){ drag={mode:"pan",x:e.clientX,y:e.clientY}; }
+  else { drag={mode:"rot",x:e.clientX,y:e.clientY}; }
+  cv.classList.add("drag");
+});
+window.addEventListener("mouseup",function(){ drag=null; cv.classList.remove("drag"); });
+window.addEventListener("mousemove",function(e){
+  if(!drag){
+    var hit=pick(e.clientX,e.clientY);
+    hoverId = hit? hit.id : null;
+    cv.style.cursor = hit?"pointer":"grab";
+    return;
+  }
+  var dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+  if(drag.mode==="rot"){
+    cam.yaw -= dx*0.006;
+    cam.pitch = Math.max(-1.35,Math.min(1.45,cam.pitch+dy*0.005));
+  }else{
+    var s=cam.dist*0.0016;
+    var r=VIEW.r,u=VIEW.u;
+    cam.tx -= (r.x*dx - u.x*dy)*s;
+    cam.ty -= (r.y*dx - u.y*dy)*s;
+    cam.tz -= (r.z*dx - u.z*dy)*s;
+  }
+  drag.x=e.clientX; drag.y=e.clientY;
+});
+cv.addEventListener("contextmenu",function(e){ e.preventDefault(); });
+cv.addEventListener("wheel",function(e){
+  e.preventDefault();
+  cam.dist = Math.max(7, Math.min(70, cam.dist*(1+Math.sign(e.deltaY)*0.09)));
+},{passive:false});
+cv.addEventListener("dblclick",function(e){
+  var hit=pick(e.clientX,e.clientY);
+  if(hit) focusPart(hit.id);
+});
+cv.addEventListener("click",function(e){
+  var hit=pick(e.clientX,e.clientY);
+  select(hit? hit.id : null);
+});
+function pick(mx,my){
+  var rect=cv.getBoundingClientRect();
+  var faces=collectFaces();
+  faces.sort(function(a,b){ return a.z-b.z; });
+  for(var i=0;i<faces.length;i++){
+    if(pointIn(faces[i].pr,mx,my)) return {id:faces[i].id};
+  }
+  return null;
+}
+function pointIn(pr,x,y){
+  var c=false;
+  for(var i=0,j=pr.length-1;i<pr.length;j=i++){
+    var a=pr[i],b=pr[j];
+    if(((a.y>y)!==(b.y>y)) && (x < (b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)) c=!c;
+  }
+  return c;
+}
+function focusPart(id){
+  var a=anchorOf(id); if(!a) return;
+  cam.tx=a[0]; cam.ty=a[1]; cam.tz=a[2];
+  cam.dist=Math.max(7,Math.min(20, Math.abs(a[1]-Y(D.PIT_BOT))*2.6+7));
+  select(id);
+}
+function partById(id){
+  for(var i=0;i<PARTS.length;i++) if(PARTS[i].id===id) return PARTS[i];
+  return {id:id,name:id,type:"",sys:"",qty:1};
+}
+function select(id){
+  selId=id;
+  var items=document.querySelectorAll(".it");
+  for(var i=0;i<items.length;i++){
+    items[i].classList.toggle("on", items[i].getAttribute("data-id")===id);
+  }
+  var box=document.getElementById("selbox");
+  if(!id){ box.classList.remove("on"); return; }
+  var p=partById(id), sysName="";
+  for(var j=0;j<SYS.length;j++) if(SYS[j].k===p.sys) sysName=SYS[j].n;
+  box.innerHTML =
+    "<b>"+p.id+" "+p.name+"</b>"+
+    "<div class='kv'>类型 <em>"+p.type+"</em> · 数量 <em>"+(p.qty>1?("×"+p.qty):"1")+"</em> · 所属 <em>"+p.sys+" "+sysName+"</em></div>"+
+    "<div class='kv'>网格 <em>"+(MESH[id]?MESH[id].length:0)+"</em> 面 · 双击部件可聚焦</div>";
+  box.classList.add("on");
+}
+
+/* ==================================================================
+   8. 部件树
+   ================================================================== */
+function byId(a,b){ return a.id<b.id?-1:1; }
+function buildTree(){
+  var tree=document.getElementById("tree");
+  var html="";
+  SYS.forEach(function(s){
+    var list=PARTS.filter(function(p){ return p.sys===s.k; }).sort(byId);
+    if(!list.length) return;
+    html+="<div class='sys' data-sys='"+s.k+"' style='--sc:"+s.c+"'>";
+    html+="<div class='sysh'><i class='dot'></i>"+s.k+" "+s.n+"<span class='cnt'>"+list.length+"</span></div>";
+    html+="<div class='items'>";
+    list.forEach(function(p){
+      html+="<div class='it' data-id='"+p.id+"'><span class='id'>"+p.id+"</span><span>"+p.name+"</span>"+
+            "<span class='ty'>"+p.type+"</span>"+(p.qty>1?("<span class='qn'>×"+p.qty+"</span>"):"")+"</div>";
+    });
+    html+="</div></div>";
+  });
+  tree.innerHTML=html;
+  var syss=tree.querySelectorAll(".sys");
+  for(var i=0;i<syss.length;i++){
+    (function(el,i){
+      if(i<3) el.classList.add("open");
+      el.querySelector(".sysh").addEventListener("click",function(){ el.classList.toggle("open"); });
+    })(syss[i],i);
+  }
+  var items=tree.querySelectorAll(".it");
+  for(var j=0;j<items.length;j++){
+    (function(el){
+      el.addEventListener("click",function(){ select(el.getAttribute("data-id")); });
+      el.addEventListener("dblclick",function(){ focusPart(el.getAttribute("data-id")); });
+    })(items[j]);
+  }
+  document.getElementById("nTree").textContent=PARTS.length;
+  document.getElementById("nBrief").textContent=PARTS.length;
+  document.getElementById("treeStat").textContent=PARTS.length+"/"+PARTS.length+" · "+totalFaces()+" mesh";
+  document.getElementById("f1").textContent="A 厂 · 16 极 · 不建水泵水轮机本体，保留 S8-01 边界";
+  document.getElementById("f2").textContent="节点就绪";
+}
+function buildStats(){
+  var byType={}, bySys={};
+  PARTS.forEach(function(p){ byType[p.type]=(byType[p.type]||0)+1; bySys[p.sys]=(bySys[p.sys]||0)+1; });
+  var boxes=[
+    [PARTS.length,"部件节点"],[SYS.length,"系统"],
+    [16,"磁极"],[8,"上导轴瓦"],
+    [10,"推力瓦"],[12,"制动器"],
+    [8,"空冷器"],[6,"上/下机架支臂"]
+  ];
+  var h="";
+  boxes.forEach(function(b){ h+="<div class='stat'><b>"+b[0]+"</b><span>"+b[1]+"</span></div>"; });
+  document.getElementById("stats").innerHTML=h;
+  var lg=document.getElementById("legend"), lh="";
+  SYS.forEach(function(s){ lh+="<span><i style='background:"+s.c+"'></i>"+s.k+" "+s.n+"</span>"; });
+  lg.innerHTML=lh;
+}
+
+/* ==================================================================
+   9. 顶栏控件
+   ================================================================== */
+function setView(v){
+  document.querySelectorAll("button.tab[data-view]").forEach(function(b){
+    b.classList.toggle("on", b.getAttribute("data-view")===v);
+  });
+  if(v==="iso"){ cam.yaw=-0.66; cam.pitch=0.20; cam.dist=21.5; opts.cut=false; setCut(false); }
+  if(v==="front"){ cam.yaw=0; cam.pitch=0.02; cam.dist=20.5; opts.cut=false; setCut(false); }
+  if(v==="side"){ cam.yaw=-Math.PI/2; cam.pitch=0.02; cam.dist=20.5; opts.cut=false; setCut(false); }
+  if(v==="top"){ cam.yaw=0; cam.pitch=1.02; cam.dist=22; opts.cut=false; setCut(false); }
+  if(v==="half"){ cam.yaw=-0.66; cam.pitch=0.18; cam.dist=21.5; opts.cut=true; setCut(true); }
+}
+function setCut(on){
+  opts.cut=!!on;
+  var cb=document.getElementById("cbCut"), rg=document.getElementById("rgCut");
+  cb.checked=opts.cut; rg.disabled=!opts.cut;
+}
+document.querySelectorAll("button.tab[data-view]").forEach(function(b){
+  b.addEventListener("click",function(){ setView(b.getAttribute("data-view")); });
+});
+document.getElementById("cbPit").addEventListener("change",function(e){ opts.pit=e.target.checked; });
+document.getElementById("cbBase").addEventListener("change",function(e){ opts.base=e.target.checked; });
+document.getElementById("cbLab").addEventListener("change",function(e){ opts.lab=e.target.checked; });
+document.getElementById("cbCut").addEventListener("change",function(e){ setCut(e.target.checked); });
+document.getElementById("rgCut").addEventListener("input",function(e){ opts.cutZ=parseFloat(e.target.value); });
+document.getElementById("btnReset").addEventListener("click",function(){ setView("iso"); cam.tx=0;cam.ty=9.0;cam.tz=0; });
+
+/* ==================================================================
+   10. 启动
+   ================================================================== */
+resize();
+window.addEventListener("resize",resize);
+buildTree();
+buildStats();
+setView("iso");
+requestAnimationFrame(render);
+</script>
+</body>
+</html>
